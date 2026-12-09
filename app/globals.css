@@ -1,0 +1,20 @@
+:root{--bg:#f4f6f5;--card:#fff;--ink:#14201e;--mut:#64736f;--pri:#0f766e;--bad:#b91c1c;--ok:#15803d;--line:#e2e8e6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:6px 0 12px}h2{font-size:15px;color:var(--mut);margin:18px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mut{color:var(--mut);font-size:13px}.bad{color:var(--bad)}.ok{color:var(--ok)}.big{font-size:28px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,select,textarea{width:100%;font:inherit;padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff;margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+button{font:inherit;border:0;border-radius:12px;padding:13px 16px;background:var(--pri);color:#fff;font-weight:600;min-height:46px}
+button.ghost{background:#e6efed;color:var(--pri)}button.danger{background:#fde8e8;color:var(--bad)}button.sm{padding:8px 12px;min-height:36px;font-size:14px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;font-size:12px;padding:10px 0;display:flex;flex-direction:column;gap:2px;align-items:center}
+nav button.on{color:var(--pri)}nav span{font-size:20px}
+.fab{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;font-size:28px;padding:0;box-shadow:0 4px 14px #0003}
+.sheet{position:fixed;inset:0;background:#0006;display:flex;align-items:flex-end;z-index:10}
+.sheet>div{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+.bar{height:8px;border-radius:4px;background:#e6efed;overflow:hidden}.bar>i{display:block;height:100%;background:var(--pri)}
