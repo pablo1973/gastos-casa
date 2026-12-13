@@ -23,7 +23,7 @@ export default function App() {
   }, []);
   if (!ready) return null;
   if (recovery && session) return <NewPassword done={() => { setRecovery(false); history.replaceState(null, "", "/"); }} />;
-  return session ? <Main token={session.access_token} /> : <Login />;
+  return session ? <Main token={session.access_token} /> : <Login onRecovery={() => setRecovery(true)} />;
 }
 
 function NewPassword({ done }: { done: () => void }) {
@@ -47,29 +47,48 @@ function NewPassword({ done }: { done: () => void }) {
   );
 }
 
-function Login() {
-  const [email, setEmail] = useState(""), [pass, setPass] = useState(""), [msg, setMsg] = useState(""), [signup, setSignup] = useState(false);
+function Login({ onRecovery }: { onRecovery: () => void }) {
+  const [email, setEmail] = useState(""), [pass, setPass] = useState(""), [code, setCode] = useState(""), [msg, setMsg] = useState("");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot" | "code">("login");
   async function go() {
     setMsg("");
+    const signup = mode === "signup";
     const r = signup ? await sb.auth.signUp({ email, password: pass }) : await sb.auth.signInWithPassword({ email, password: pass });
     if (r.error) setMsg(r.error.message);
     else if (signup && !r.data.session) setMsg("Revisá tu mail para confirmar la cuenta.");
   }
-  async function forgot() {
-    if (!email) return setMsg("Escribí tu email arriba y volvé a tocar el link.");
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-    setMsg(error ? error.message : "Si el email existe, te enviamos un link para elegir una clave nueva. Revisá spam.");
+  async function sendCode() {
+    setMsg("");
+    if (!email) return setMsg("Escribí tu email.");
+    const { error } = await sb.auth.resetPasswordForEmail(email);
+    if (error) return setMsg(error.message);
+    setMode("code");
+    setMsg("Si el email existe, te enviamos un código. Revisá spam.");
   }
+  async function verify() {
+    setMsg("");
+    onRecovery();
+    const { error } = await sb.auth.verifyOtp({ email, token: code.trim(), type: "recovery" });
+    if (error) setMsg("Código inválido o vencido.");
+  }
+  const link = (t: string, m: typeof mode) => <a href="#" onClick={(e) => { e.preventDefault(); setMsg(""); setMode(m); }}>{t}</a>;
   return (
     <main>
       <h1>🏠 Gastos Casa</h1>
       <div className="card">
-        <label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-        <label>Contraseña</label><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete={signup ? "new-password" : "current-password"} />
-        {msg && <p className="bad">{msg}</p>}
-        <button style={{ width: "100%" }} onClick={go}>{signup ? "Crear cuenta" : "Entrar"}</button>
-        <p style={{ textAlign: "center" }}><a href="#" onClick={(e) => { e.preventDefault(); setSignup(!signup); }}>{signup ? "Ya tengo cuenta" : "Crear cuenta"}</a>
-          {!signup && <><br /><a href="#" onClick={(e) => { e.preventDefault(); forgot(); }}>Olvidé mi contraseña</a></>}</p>
+        <label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" disabled={mode === "code"} />
+        {(mode === "login" || mode === "signup") && <><label>Contraseña</label><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete={mode === "signup" ? "new-password" : "current-password"} /></>}
+        {mode === "code" && <><label>Código recibido por mail</label><input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoComplete="one-time-code" /></>}
+        {msg && <p className={mode === "code" && msg.startsWith("Si el email") ? "mut" : "bad"}>{msg}</p>}
+        {(mode === "login" || mode === "signup") && <button style={{ width: "100%" }} onClick={go}>{mode === "signup" ? "Crear cuenta" : "Entrar"}</button>}
+        {mode === "forgot" && <button style={{ width: "100%" }} onClick={sendCode}>Enviarme el código</button>}
+        {mode === "code" && <button style={{ width: "100%" }} disabled={code.length < 6} onClick={verify}>Verificar código</button>}
+        <p style={{ textAlign: "center" }}>
+          {mode === "login" && <>{link("Crear cuenta", "signup")}<br />{link("Olvidé mi contraseña", "forgot")}</>}
+          {mode === "signup" && link("Ya tengo cuenta", "login")}
+          {mode === "forgot" && link("Volver a entrar", "login")}
+          {mode === "code" && <>{link("Reenviar código", "forgot")}<br />{link("Volver a entrar", "login")}</>}
+        </p>
       </div>
     </main>
   );
