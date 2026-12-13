@@ -12,13 +12,39 @@ type Tab = "resumen" | "gastos" | "planes" | "ajustes";
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [recovery, setRecovery] = useState(false);
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = sb.auth.onAuthStateChange((e, s) => {
+      if (e === "PASSWORD_RECOVERY") setRecovery(true);
+      setSession(s);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   if (!ready) return null;
+  if (recovery && session) return <NewPassword done={() => { setRecovery(false); history.replaceState(null, "", "/"); }} />;
   return session ? <Main token={session.access_token} /> : <Login />;
+}
+
+function NewPassword({ done }: { done: () => void }) {
+  const [p1, setP1] = useState(""), [p2, setP2] = useState(""), [msg, setMsg] = useState("");
+  async function save() {
+    if (p1.length < 6) return setMsg("Mínimo 6 caracteres.");
+    if (p1 !== p2) return setMsg("Las contraseñas no coinciden.");
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    if (error) setMsg(error.message); else done();
+  }
+  return (
+    <main>
+      <h1>Nueva contraseña</h1>
+      <div className="card">
+        <label>Contraseña nueva</label><input type="password" value={p1} onChange={(e) => setP1(e.target.value)} autoComplete="new-password" />
+        <label>Repetila</label><input type="password" value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" />
+        {msg && <p className="bad">{msg}</p>}
+        <button style={{ width: "100%" }} onClick={save}>Guardar</button>
+      </div>
+    </main>
+  );
 }
 
 function Login() {
@@ -29,6 +55,11 @@ function Login() {
     if (r.error) setMsg(r.error.message);
     else if (signup && !r.data.session) setMsg("Revisá tu mail para confirmar la cuenta.");
   }
+  async function forgot() {
+    if (!email) return setMsg("Escribí tu email arriba y volvé a tocar el link.");
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    setMsg(error ? error.message : "Si el email existe, te enviamos un link para elegir una clave nueva. Revisá spam.");
+  }
   return (
     <main>
       <h1>🏠 Gastos Casa</h1>
@@ -37,7 +68,8 @@ function Login() {
         <label>Contraseña</label><input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete={signup ? "new-password" : "current-password"} />
         {msg && <p className="bad">{msg}</p>}
         <button style={{ width: "100%" }} onClick={go}>{signup ? "Crear cuenta" : "Entrar"}</button>
-        <p style={{ textAlign: "center" }}><a href="#" onClick={(e) => { e.preventDefault(); setSignup(!signup); }}>{signup ? "Ya tengo cuenta" : "Crear cuenta"}</a></p>
+        <p style={{ textAlign: "center" }}><a href="#" onClick={(e) => { e.preventDefault(); setSignup(!signup); }}>{signup ? "Ya tengo cuenta" : "Crear cuenta"}</a>
+          {!signup && <><br /><a href="#" onClick={(e) => { e.preventDefault(); forgot(); }}>Olvidé mi contraseña</a></>}</p>
       </div>
     </main>
   );
