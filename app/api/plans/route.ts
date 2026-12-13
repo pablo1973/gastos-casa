@@ -1,8 +1,12 @@
 import { route, json, fail, sbErr } from "@/lib/api";
 import { buildInstallments } from "@/lib/plan";
 
-export const GET = route(async ({ sb }) => {
-  const { data, error } = await sb.from("plans").select("*, installments(amount, paid_at, due_date)").order("created_at", { ascending: false });
+export const GET = route(async ({ sb, req }) => {
+  const q = req.nextUrl.searchParams;
+  let s = sb.from("plans").select("*, properties(name), categories(name), installments(amount, paid_at, due_date)").order("created_at", { ascending: false });
+  if (q.get("property_id")) s = s.eq("property_id", q.get("property_id")!);
+  if (q.get("category_id")) s = s.eq("category_id", q.get("category_id")!);
+  const { data, error } = await s;
   if (error) return sbErr(error)!;
   const out = (data ?? []).map(({ installments, ...p }: any) => {
     const paid = installments.filter((i: any) => i.paid_at);
