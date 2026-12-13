@@ -1,5 +1,3 @@
-Page
- · TSX
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { createClient, Session } from "@supabase/supabase-js";
