@@ -1,14 +1,16 @@
+Page
+ · TSX
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { createClient, Session } from "@supabase/supabase-js";
-
+ 
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 const money = (n: number, c = "ARS") => new Intl.NumberFormat("es-AR", { style: "currency", currency: c, maximumFractionDigits: 0 }).format(n);
 const today = () => new Date().toISOString().slice(0, 10);
 const fdate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short" });
-
+ 
 type Tab = "resumen" | "gastos" | "planes" | "ajustes";
-
+ 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
@@ -25,7 +27,7 @@ export default function App() {
   if (recovery && session) return <NewPassword done={() => { setRecovery(false); history.replaceState(null, "", "/"); }} />;
   return session ? <Main token={session.access_token} /> : <Login onRecovery={() => setRecovery(true)} />;
 }
-
+ 
 function NewPassword({ done }: { done: () => void }) {
   const [p1, setP1] = useState(""), [p2, setP2] = useState(""), [msg, setMsg] = useState("");
   async function save() {
@@ -46,7 +48,7 @@ function NewPassword({ done }: { done: () => void }) {
     </main>
   );
 }
-
+ 
 function Login({ onRecovery }: { onRecovery: () => void }) {
   const [email, setEmail] = useState(""), [pass, setPass] = useState(""), [code, setCode] = useState(""), [msg, setMsg] = useState("");
   const [mode, setMode] = useState<"login" | "signup" | "forgot" | "code">("login");
@@ -93,7 +95,7 @@ function Login({ onRecovery }: { onRecovery: () => void }) {
     </main>
   );
 }
-
+ 
 function Main({ token }: { token: string }) {
   const api = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const r = await fetch("/api" + path, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -101,13 +103,13 @@ function Main({ token }: { token: string }) {
     if (!r.ok) throw Object.assign(new Error(j.error || "error"), { status: r.status });
     return j;
   }, [token]);
-
+ 
   const [tab, setTab] = useState<Tab>("resumen");
   const [hh, setHh] = useState<any>(undefined);
   const [cats, setCats] = useState<any[]>([]);
   const [props, setProps] = useState<any[]>([]);
   const [err, setErr] = useState("");
-
+ 
   const loadBase = useCallback(async () => {
     try {
       setHh(await api("/household"));
@@ -116,10 +118,10 @@ function Main({ token }: { token: string }) {
     } catch (e: any) { if (e.status === 409) setHh(null); else setErr(e.message); }
   }, [api]);
   useEffect(() => { loadBase(); }, [loadBase]);
-
+ 
   if (hh === undefined) return <main>Cargando…</main>;
   if (hh === null) return <Setup api={api} done={loadBase} />;
-
+ 
   return (
     <>
       <main>
@@ -137,7 +139,7 @@ function Main({ token }: { token: string }) {
     </>
   );
 }
-
+ 
 function Setup({ api, done }: { api: any; done: () => void }) {
   const [name, setName] = useState("Mi casa"), [code, setCode] = useState(""), [msg, setMsg] = useState("");
   const run = (b: any) => api("/household", "POST", b).then(done).catch((e: any) => setMsg(e.message));
@@ -153,11 +155,11 @@ function Setup({ api, done }: { api: any; done: () => void }) {
     </main>
   );
 }
-
+ 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return <div className="sheet" onClick={onClose}><div onClick={(e) => e.stopPropagation()}><div className="row"><h1>{title}</h1><button className="ghost sm" onClick={onClose}>✕</button></div>{children}</div></div>;
 }
-
+ 
 function Resumen({ api }: { api: any }) {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [d, setD] = useState<any>(null);
@@ -191,7 +193,7 @@ function Resumen({ api }: { api: any }) {
     </>
   );
 }
-
+ 
 function Gastos({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
   const [list, setList] = useState<any[]>([]);
   const [status, setStatus] = useState("");
@@ -233,7 +235,7 @@ function Gastos({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
     </>
   );
 }
-
+ 
 function Planes({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
   const [list, setList] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
@@ -290,7 +292,7 @@ function Planes({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
     </>
   );
 }
-
+ 
 function Ajustes({ api, hh, cats, props, reload }: { api: any; hh: any; cats: any[]; props: any[]; reload: () => void }) {
   const [cat, setCat] = useState(""), [prop, setProp] = useState("");
   const add = async (path: string, name: string, clear: () => void) => { if (!name.trim()) return; await api(path, "POST", { name }); clear(); reload(); };
