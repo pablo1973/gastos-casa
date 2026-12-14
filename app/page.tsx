@@ -283,6 +283,7 @@ function Alquileres({ api, props }: { api: any; props: any[] }) {
   const [err, setErr] = useState("");
   const blank = { property_id: "", tenant_name: "", tenant_contact: "", start_date: today(), end_date: "", due_day: "10", currency: "ARS", initial_amount: "", adjust_every_months: "3", index_type: "ICL", fixed_rate: "" };
   const [f, setF] = useState<any>(blank);
+  const [saving, setSaving] = useState(false);
   const load = useCallback(async () => {
     setLeases(await api("/leases"));
     setIncomes(await api(`/incomes?month=${month}`));
@@ -291,20 +292,26 @@ function Alquileres({ api, props }: { api: any; props: any[] }) {
   const sum = (a: any[], cur: string) => a.filter((x) => x.currency === cur).reduce((t, x) => t + Number(x.amount), 0);
   const tot = (a: any[]) => { const usd = sum(a, "USD"); return money(sum(a, "ARS")) + (usd ? " + " + money(usd, "USD") : ""); };
   async function save() {
+    if (saving) return;
+    setSaving(true);
     try {
       await api("/leases", "POST", { ...f, due_day: Number(f.due_day), initial_amount: Number(f.initial_amount), adjust_every_months: Number(f.adjust_every_months), fixed_rate: f.index_type === "FIJO" ? Number(f.fixed_rate) : null, end_date: f.end_date || null });
       setOpen(false); setF(blank); load();
     } catch (e: any) { setErr(e.message); }
+    finally { setSaving(false); }
   }
   async function openAdjust(l: any) {
     const sug = await api(`/leases/${l.id}/adjust`);
     setAdj({ lease: l, sug, pct: sug.pct != null ? String(sug.pct) : "" });
   }
   async function applyAdjust() {
+    if (saving) return;
+    setSaving(true);
     try {
       await api(`/leases/${adj.lease.id}/adjust`, "POST", { pct: Number(adj.pct), applied_on: adj.sug.applied_on, source: adj.sug.source && adj.sug.pct != null && Number(adj.pct) === adj.sug.pct ? adj.sug.source : "MANUAL" });
       setAdj(null); load();
     } catch (e: any) { setErr(e.message); }
+    finally { setSaving(false); }
   }
   const pn = (id: string) => props.find((p) => p.id === id)?.name ?? "";
   const idxLabel: Record<string, string> = { ICL: "ICL (BCRA)", IPC: "IPC", FIJO: "% fijo", MANUAL: "Manual", NINGUNO: "Sin ajuste" };
@@ -361,7 +368,7 @@ function Alquileres({ api, props }: { api: any; props: any[] }) {
           </select>
           {f.index_type === "FIJO" && <><label>% por ajuste</label><input inputMode="decimal" value={f.fixed_rate} onChange={(e) => setF({ ...f, fixed_rate: e.target.value })} /></>}
           <p className="mut">Se generan los cobros mensuales hasta el fin del contrato (sin fin: 12 meses).</p>
-          <button style={{ width: "100%" }} disabled={!f.property_id || !f.tenant_name || !f.initial_amount || (f.index_type === "FIJO" && !f.fixed_rate)} onClick={save}>Crear contrato</button>
+          <button style={{ width: "100%" }} disabled={saving || !f.property_id || !f.tenant_name || !f.initial_amount || (f.index_type === "FIJO" && !f.fixed_rate)} onClick={save}>{saving ? "Creando…" : "Crear contrato"}</button>
         </Sheet>
       )}
       {adj && (
@@ -374,7 +381,7 @@ function Alquileres({ api, props }: { api: any; props: any[] }) {
           </div>
           <label>% de aumento</label><input inputMode="decimal" value={adj.pct} onChange={(e) => setAdj({ ...adj, pct: e.target.value })} />
           {adj.pct !== "" && Number.isFinite(Number(adj.pct)) && <div className="card">Nuevo monto: <b>{money(Math.round(adj.sug.current_amount * (1 + Number(adj.pct) / 100)), adj.lease.currency)}</b><div className="mut">Se aplica a los cobros pendientes desde esa fecha.</div></div>}
-          <button style={{ width: "100%" }} disabled={adj.pct === "" || !Number.isFinite(Number(adj.pct))} onClick={applyAdjust}>Aplicar ajuste</button>
+          <button style={{ width: "100%" }} disabled={saving || adj.pct === "" || !Number.isFinite(Number(adj.pct))} onClick={applyAdjust}>{saving ? "Aplicando…" : "Aplicar ajuste"}</button>
         </Sheet>
       )}
     </>
@@ -388,6 +395,7 @@ function Gastos({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
   const [open, setOpen] = useState(false);
   const blank = { description: "", amount: "", due_date: today(), category_id: "", property_id: "", recurrence: "none", currency: "ARS" };
   const [f, setF] = useState<any>(blank);
+  const [saving, setSaving] = useState(false);
   const load = useCallback(() => {
     const q = new URLSearchParams();
     if (status) q.set("status", status);
@@ -397,8 +405,12 @@ function Gastos({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
   }, [api, status, fProp, fCat]);
   useEffect(() => { load(); }, [load]);
   async function save() {
-    await api("/expenses", "POST", { ...f, amount: Number(f.amount), category_id: f.category_id || null, property_id: f.property_id || null });
-    setOpen(false); setF(blank); load();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await api("/expenses", "POST", { ...f, amount: Number(f.amount), category_id: f.category_id || null, property_id: f.property_id || null });
+      setOpen(false); setF(blank); load();
+    } finally { setSaving(false); }
   }
   return (
     <>
@@ -428,7 +440,7 @@ function Gastos({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
           <label>Propiedad</label><select value={f.property_id} onChange={(e) => setF({ ...f, property_id: e.target.value })}><option value="">—</option>{props.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <label>Se repite</label><select value={f.recurrence} onChange={(e) => setF({ ...f, recurrence: e.target.value })}><option value="none">No</option><option value="monthly">Mensual</option><option value="bimonthly">Bimestral</option><option value="yearly">Anual</option></select>
           <label>Moneda</label><select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}><option>ARS</option><option>USD</option></select>
-          <button style={{ width: "100%" }} disabled={!f.amount} onClick={save}>Guardar</button>
+          <button style={{ width: "100%" }} disabled={!f.amount || saving} onClick={save}>{saving ? "Guardando…" : "Guardar"}</button>
         </Sheet>
       )}
     </>
@@ -442,13 +454,18 @@ function Planes({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
   const [det, setDet] = useState<any>(null);
   const blank = { name: "", total: "", installments: "12", annual_rate: "0", first_due: today(), category_id: "", property_id: "", currency: "ARS" };
   const [f, setF] = useState<any>(blank);
+  const [saving, setSaving] = useState(false);
   const load = useCallback(() => api(`/plans${fProp ? `?property_id=${fProp}` : ""}`).then(setList), [api, fProp]);
   useEffect(() => { load(); }, [load]);
   const total = Number(f.total) || 0, n = Number(f.installments) || 1, i = Number(f.annual_rate) / 1200;
   const preview = total ? (i === 0 ? total / n : (total * i) / (1 - Math.pow(1 + i, -n))) : 0;
   async function save() {
-    await api("/plans", "POST", { ...f, total, installments: n, annual_rate: Number(f.annual_rate), category_id: f.category_id || null, property_id: f.property_id || null });
-    setOpen(false); setF(blank); load();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await api("/plans", "POST", { ...f, total, installments: n, annual_rate: Number(f.annual_rate), category_id: f.category_id || null, property_id: f.property_id || null });
+      setOpen(false); setF(blank); load();
+    } finally { setSaving(false); }
   }
   const show = async (id: string) => setDet(await api(`/plans/${id}`));
   const toggle = async (ins: any) => { await api(`/installments/${ins.id}/pay`, "POST", ins.paid_at ? { undo: true } : {}); show(det.id); load(); };
@@ -478,7 +495,7 @@ function Planes({ api, cats, props }: { api: any; cats: any[]; props: any[] }) {
           <label>Propiedad</label><select value={f.property_id} onChange={(e) => setF({ ...f, property_id: e.target.value })}><option value="">—</option>{props.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <label>Moneda</label><select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}><option>ARS</option><option>USD</option></select>
           {preview > 0 && <div className="card">Cuota ≈ <b>{money(preview, f.currency)}</b> · Total a pagar ≈ <b>{money(preview * n, f.currency)}</b></div>}
-          <button style={{ width: "100%" }} disabled={!f.name || !total} onClick={save}>Crear plan</button>
+          <button style={{ width: "100%" }} disabled={!f.name || !total || saving} onClick={save}>{saving ? "Creando…" : "Crear plan"}</button>
         </Sheet>
       )}
       {det && (
